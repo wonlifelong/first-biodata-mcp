@@ -121,7 +121,7 @@ The water group has one reported biological label. The empty cold array means th
 
 - **Evidence** · Each normalized field is marked `reported`, `inferred`, `ambiguous` or `missing`. Check source attributes when labels conflict.
 - **Coverage** · GEO summaries can omit experimental details. Confirm pooling, treatment allocation and independent units in the paper. Review compatibility before combining studies.
-- **Testing** · The [test suite](tests/test_tools.py) checks software behavior, including stdio discovery and invocation. Six live search checks are opt-in. Hosted CI is unconfigured. These checks provide no accuracy estimate for study selection.
+- **Testing** · The [test suite](tests/test_tools.py) checks software behavior, including stdio discovery and invocation. Six live search checks and a live stdio integration test are opt-in. Hosted CI is unconfigured. These checks provide no accuracy estimate for study selection.
 
 [Scientific limitations](docs/limitations.md) · [Testing instructions](CONTRIBUTING.md)
 

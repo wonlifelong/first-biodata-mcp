@@ -6,10 +6,20 @@ import re
 from defusedxml.ElementTree import fromstring
 
 from .transport import get
+from .values import missing
 
 EUTIL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
 ENA = "https://www.ebi.ac.uk/ena/"
 FIELDS = "study_accession,secondary_study_accession,sample_accession,secondary_sample_accession,experiment_accession,run_accession,scientific_name,tax_id,instrument_platform,library_strategy,library_layout,fastq_ftp,fastq_bytes,fastq_md5"
+
+
+MAX_OFFSET = 975
+
+
+def measured(value, unit):
+    if value and unit and not missing(value) and not missing(unit):
+        return value.strip() + " " + unit.strip()
+    return value
 
 
 class Entrez:
@@ -37,6 +47,10 @@ class Entrez:
             data = self.call("esummary", trace, id=",".join(ids))["result"]
             for uid in ids:
                 row = data[uid]
+                if str(row.get("uid", uid)) != uid:
+                    raise ValueError(
+                        "Entrez summary UID mismatch. Retry without cache."
+                    )
                 if "error" in row:
                     raise ValueError("Summary unavailable. Retry this UID later.")
                 rows.append(dict(uid=uid, original=row, **self.extract(row)))
@@ -64,10 +78,20 @@ class BioSample(Entrez):
         attrs = {}
         if row.get("sampledata"):
             root = fromstring(row["sampledata"])
+            if (
+                root.tag != "BioSample"
+                or not row.get("accession")
+                or root.get("accession") != row["accession"]
+            ):
+                raise ValueError(
+                    "BioSample XML identity mismatch. Inspect source accession."
+                )
             for node in root.findall(".//Attributes/Attribute"):
                 name = node.get("attribute_name") or node.get("harmonized_name")
                 if name:
-                    attrs.setdefault(name, []).append(node.text)
+                    attrs.setdefault(name, []).append(
+                        measured(node.text, node.get("unit") or node.get("units"))
+                    )
         sample = dict(
             sample_accession=row.get("accession"),
             scientific_name=row.get("organism"),
@@ -119,9 +143,15 @@ class Sra(Entrez):
 
 
 def page(rows, start, n, total=None):
-    more = len(rows) > n if total is None else start + len(rows) < total
+    shown = rows[:n]
+    cursor = start + len(shown)
+    more = len(rows) > n if total is None else cursor < total
+    truncated = more and (cursor > MAX_OFFSET or not shown)
     return dict(
-        records=rows[:n], total=total, next_offset=start + n if more and rows else None
+        records=shown,
+        total=total,
+        next_offset=cursor if more and not truncated else None,
+        truncated=truncated,
     )
 
 
@@ -138,17 +168,33 @@ class Ena:
         rows = json.loads(get(ENA + "portal/api/search", params, trace))
         if not isinstance(rows, list):
             raise ValueError("Expected ENA run list. Check advanced search syntax.")
+        if any(
+            not isinstance(r, dict) or not r.get("run_accession") or r.get("error")
+            for r in rows
+        ):
+            raise ValueError("Invalid ENA run response. Check the query and source.")
         return page(rows[start:], start, n)
 
     def attributes(self, acc, trace):
         if not re.fullmatch(r"(?:SAM[NED][A-Z]*|[EDS]RS)\d+", acc):
             raise ValueError("Invalid ENA sample ID. Inspect run metadata.")
         root = fromstring(get(ENA + "browser/api/xml/" + acc, {}, trace))
+        samples = list(root.iter("SAMPLE"))
+        if len(samples) != 1:
+            raise ValueError("Expected one ENA sample. Verify source identities.")
+        sample = samples[0]
+        ids = {sample.get("accession")}
+        for tag in ("PRIMARY_ID", "SECONDARY_ID", "EXTERNAL_ID"):
+            ids.update(node.text for node in sample.findall("IDENTIFIERS/" + tag))
+        if acc not in ids:
+            raise ValueError("ENA sample identity mismatch. Verify source accessions.")
         result = {}
-        for node in root.iter("SAMPLE_ATTRIBUTE"):
+        for node in sample.iter("SAMPLE_ATTRIBUTE"):
             key = node.findtext("TAG")
             if key:
-                result.setdefault(key, []).append(node.findtext("VALUE"))
+                result.setdefault(key, []).append(
+                    measured(node.findtext("VALUE"), node.findtext("UNITS"))
+                )
         return result
 
 

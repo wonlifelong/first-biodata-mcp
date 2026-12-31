@@ -130,12 +130,19 @@ def test_ena(mock):
         if "xml" in req.url.path:
             return httpx.Response(
                 200,
-                text="<SAMPLE><SAMPLE_ATTRIBUTE><TAG>tissue</TAG><VALUE>seed</VALUE></SAMPLE_ATTRIBUTE></SAMPLE>",
+                text="<SAMPLE accession='SAMN000'><SAMPLE_ATTRIBUTE><TAG>tissue</TAG><VALUE>seed</VALUE></SAMPLE_ATTRIBUTE></SAMPLE>",
             )
         return httpx.Response(
             200,
             json=[
-                dict(sample_accession="SAMN000", run_accession=str(i)) for i in range(3)
+                dict(
+                    study_accession="PRJNA000",
+                    sample_accession="SAMN000",
+                    run_accession="SRR000"
+                    if "run_accession=" in req.url.params["query"]
+                    else str(i),
+                )
+                for i in range(1 if "run_accession=" in req.url.params["query"] else 3)
             ],
         )
 
@@ -244,7 +251,7 @@ def test_new_adapters(mock):
             if req.url.params["db"] == "bioproject"
             else {
                 "accession": "DEMO-B",
-                "sampledata": '<BioSample><Attributes><Attribute attribute_name="tissue">seed</Attribute><Attribute attribute_name="tissue">leaf</Attribute></Attributes></BioSample>',
+                "sampledata": '<BioSample accession="DEMO-B"><Attributes><Attribute attribute_name="tissue">seed</Attribute><Attribute attribute_name="tissue">leaf</Attribute></Attributes></BioSample>',
             }
         )
         return httpx.Response(200, json={"result": {"1": row}})

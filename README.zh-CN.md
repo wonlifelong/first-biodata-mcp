@@ -121,7 +121,7 @@ uv run --locked python -c "import json,pathlib; from biodata.server import check
 
 - **字段证据** · 标准化字段分为直接报告 `reported`、规则推断 `inferred`、存在歧义 `ambiguous` 和缺失 `missing`。遇到冲突请回查原始属性。
 - **数据覆盖** · GEO 摘要可能缺少实验细节。请阅读论文方法，核实混样方式、处理分配和独立实验单位。跨研究合并前需要另行评估兼容性。
-- **软件验证** · [测试套件](tests/test_tools.py)覆盖 stdio 工具发现与调用等行为。六项联网检索测试需主动开启。目前未配置托管 CI。软件测试结果无法衡量研究筛选的准确率。
+- **软件验证** · [测试套件](tests/test_tools.py)覆盖 stdio 工具发现与调用等行为。六项联网检索测试和一项 stdio 联网集成测试需主动开启。目前未配置托管 CI。软件测试结果无法衡量研究筛选的准确率。
 
 [科学局限](docs/limitations.md) · [测试说明](CONTRIBUTING.md)
 

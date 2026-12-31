@@ -3,8 +3,11 @@ from collections import defaultdict
 
 import pandas as pd
 
+from .values import missing
+
 ALIASES = {
     "species": [],
+    "geo_series": [],
     "scientific_name": ["organism"],
     "taxonomy_id": ["tax_id", "taxid"],
     "tissue": ["tissue_type"],
@@ -25,7 +28,19 @@ ALIASES = {
 }
 
 
+FASTQ = re.compile(
+    r"ftp[.]sra[.]ebi[.]ac[.]uk/vol1/fastq/[A-Za-z0-9_./-]+[.]fastq[.]gz"
+)
+
+
+def valid_path(path):
+    return ".." not in path and FASTQ.fullmatch(path) is not None
+
+
 def normalize(row):
+    if "sample_row" in row:
+        raise ValueError("Use sample_row from each BioSample search result.")
+
     if "original" in row and "normalized" in row:
         raise ValueError(
             "Pass each record’s original object in rows, without the evidence wrapper."
@@ -36,21 +51,19 @@ def normalize(row):
             raise ValueError("attributes must be an object of reported sample fields.")
         for key, value in source.items():
             for v in value if isinstance(value, list) else [value]:
-                if isinstance(v, (str, int, float)) and str(v).strip().lower() not in {
-                    "",
-                    "na",
-                    "n/a",
-                    "unknown",
-                    "not applicable",
-                    "not provided",
-                    "not collected",
-                    "missing",
-                    "null",
-                    "none",
-                }:
-                    values[re.sub(r"[^a-z0-9]+", "_", key.lower()).strip("_")].append(
-                        str(v).strip()
-                    )
+                if isinstance(v, bool) and key.lower() not in (
+                    "control",
+                    "control_group",
+                ):
+                    continue
+                if not isinstance(v, (str, int, float)):
+                    continue
+                field = re.sub(r"[^a-z0-9]+", "_", key.lower()).strip("_")
+                if not missing(v) or (
+                    field in {"treatment", "treatment_group"}
+                    and str(v).strip().casefold() == "none"
+                ):
+                    values[field].append(str(v).strip())
     fields = {}
     evidence = {}
     for name, aliases in ALIASES.items():
@@ -60,6 +73,9 @@ def normalize(row):
         status = (
             "reported" if len(distinct) == 1 else "ambiguous" if distinct else "missing"
         )
+        if name == "treatment" and any(v.casefold() == "none" for v in distinct):
+            status = "ambiguous"
+            fields[name] = None
         evidence[name] = dict(status=status, sources=hits)
     for key, source, val in [
         ("species", "scientific_name", fields["scientific_name"]),
@@ -67,7 +83,14 @@ def normalize(row):
     ]:
         if (
             evidence[key]["status"] == "missing"
-            and (key == "species" or values[source])
+            and (
+                key == "species"
+                or any(
+                    valid_path(path.removeprefix("ftp://"))
+                    for value in values[source]
+                    for path in value.split(";")
+                )
+            )
             and val
         ):
             fields[key] = val
@@ -75,61 +98,95 @@ def normalize(row):
     return dict(original=row, normalized=fields, evidence=evidence)
 
 
+def scope(f):
+    return f["project_accession"] or f["geo_series"]
+
+
 def analyze(rows, group):
     records = [normalize(r) for r in rows]
-    groups = defaultdict(lambda: defaultdict(set))
-    samples = defaultdict(set)
-    runs = defaultdict(set)
-    for record in records:
-        f = record["normalized"]
-        if f["run_accession"]:
-            runs[f["run_accession"]].add(f["sample_accession"])
-    conflicts = set()
-    for identities in runs.values():
-        if len(identities) > 1:
-            conflicts.update(identities)
-    seen = set()
+    fields = [r["normalized"] for r in records]
     warnings = set()
-    for record in records:
-        f = record["normalized"]
-        g, s, b, r = (
-            f[k]
-            for k in (
-                group,
-                "sample_accession",
-                "biological_replicate",
-                "run_accession",
-            )
-        )
-        if r and r in seen:
-            warnings.add("Duplicate run accession. Verify duplicate rows.")
-        if r:
-            seen.add(r)
-        if not g or not s:
+    identities = defaultdict(set)
+    factors = defaultdict(set)
+    runs = defaultdict(set)
+    excluded = set()
+    disputed = set()
+    groups = defaultdict(dict)
+    # Check all source rows before filtering on the requested comparison.
+    for i, (item, f) in enumerate(zip(records, fields, strict=True), 1):
+        sample, run = f["sample_accession"], f["run_accession"]
+        project = scope(f)
+        if not project:
             warnings.add(
-                "Missing or ambiguous group or sample. Excluded from grouping."
+                "Unknown project. Verify study boundaries before interpreting labels."
             )
-            continue
-        identity = (f["project_accession"], s)
-        if samples[identity]:
-            warnings.add("Repeated sample. Multiple rows do not establish replication.")
-        samples[identity].add((g, b))
-        groups[(identity[0], g)][s].add(b)
         if f["technical_replicate"]:
             warnings.add(
                 "Technical replicate labels are excluded from biological evidence."
             )
-    result = []
-    for (project, label), members in groups.items():
-        labels = []
-        for s, bs in members.items():
-            if s in conflicts or len(samples[project, s]) != 1 or None in bs:
+        if not sample:
+            for candidates in item["evidence"]["sample_accession"]["sources"].values():
+                disputed.update(candidates)
+        if sample:
+            for key in (
+                "scientific_name",
+                "species",
+                "taxonomy_id",
+                "tissue",
+                "developmental_stage",
+                "treatment",
+                "control_group",
+            ):
+                if item["evidence"][key]["status"] == "ambiguous":
+                    disputed.add(sample)
+                if f[key]:
+                    factors[sample, key].add(f[key])
+            if identities[sample]:
                 warnings.add(
-                    "Missing or conflicting biological labels or sample groups. Verify experimental units."
+                    "Repeated sample. Multiple rows do not establish replication."
+                )
+            identities[sample].add((project, f[group], f["biological_replicate"]))
+        if run:
+            if runs[run]:
+                warnings.add("Duplicate run accession. Verify duplicate rows.")
+            runs[run].add(sample)
+        if (
+            not sample
+            or not f[group]
+            or any(
+                item["evidence"][k]["status"] == "ambiguous"
+                for k in ("project_accession", "geo_series", "run_accession")
+            )
+        ):
+            excluded.add(i)
+            disputed.add(sample)
+            warnings.add(
+                "Missing or ambiguous identifiers or group. Inspect excluded rows."
+            )
+    disputed.update(
+        sample for (sample, _), values in factors.items() if len(values) > 1
+    )
+    for samples in runs.values():
+        if len(samples) > 1:
+            disputed.update(samples)
+    disputed.update(s for s, values in identities.items() if len(values) > 1)
+    for i, f in enumerate(fields, 1):
+        sample, label = f["sample_accession"], f[group]
+        if sample and label:
+            members = groups[scope(f), label]
+            if sample in disputed:
+                excluded.add(i)
+                warnings.add(
+                    "Conflicting or incomplete sample assignments excluded. Check original rows."
                 )
             else:
-                labels.extend(bs)
-        if len(set(labels)) < 2 or len(set(labels)) != len(members):
+                members[sample] = f["biological_replicate"]
+    result = []
+    for (project, label), members in groups.items():
+        labels = {v for v in members.values() if v}
+        if project is None and len(members) > 1:
+            labels.clear()
+        if len(labels) < 2 or len(labels) != len(members):
             warnings.add(
                 "Incomplete or non-unique replication evidence in at least one group."
             )
@@ -138,15 +195,38 @@ def analyze(rows, group):
                 project=project,
                 label=label,
                 samples=sorted(members),
-                reported_biological_labels=sorted(set(labels)),
+                reported_biological_labels=sorted(labels),
             )
         )
     return dict(
         groups=result,
         warnings=sorted(warnings),
         records=records,
+        excluded_rows=sorted(excluded),
         interpretation="Labels only. Confirm independent experimental units from study methods.",
     )
+
+
+def matches(term, f):
+    term = term.strip().casefold()
+    for k in (
+        "species",
+        "scientific_name",
+        "tissue",
+        "developmental_stage",
+        "treatment",
+        "control_group",
+        "library_layout",
+        "library_strategy",
+        "sequencing_platform",
+    ):
+        value = (f[k] or "").casefold()
+        if k == "library_strategy" or term.endswith("-seq"):
+            if value == term:
+                return True
+        elif re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", value):
+            return True
+    return False
 
 
 def assess(rows, group, terms):
@@ -155,14 +235,7 @@ def assess(rows, group, terms):
     data["missing_or_ambiguous"] = {
         k: sum(f[k] is None for f in fields) for k in ALIASES
     }
-    data["term_matches_by_row"] = [
-        [
-            t
-            for t in terms
-            if t.casefold() in " ".join(str(v) for v in f.values() if v).casefold()
-        ]
-        for f in fields
-    ]
+    data["term_matches_by_row"] = [[t for t in terms if matches(t, f)] for f in fields]
     data["observed"] = {
         k: sorted({f[k] for f in fields if f[k]})
         for k in (
@@ -186,30 +259,41 @@ def assess(rows, group, terms):
         warnings.append(
             "No requested terms in normalized fields. Inspect original study text."
         )
-    if not any(
-        len({g["label"] for g in data["groups"] if g["project"] == project}) >= 2
-        for project in {g["project"] for g in data["groups"]}
+    excluded = set(data["excluded_rows"])
+    projects = defaultdict(list)
+    for i, f in enumerate(fields, 1):
+        projects[scope(f)]
+        if i not in excluded:
+            projects[scope(f)].append(f)
+    for project, subset in projects.items():
+        prefix = f"{project or 'Unassigned rows'}: "
+        if len({f[group] for f in subset}) < 2:
+            warnings.append(prefix + "Fewer than two explicit comparison levels.")
+        for k in (
+            "batch",
+            "tissue",
+            "developmental_stage",
+            "scientific_name",
+            "library_strategy",
+            "library_layout",
+        ):
+            if k == group:
+                continue
+            levels = defaultdict(set)
+            for f in subset:
+                if f[k]:
+                    levels[f[group]].add(f[k])
+            if len(levels) > 1 and not set.intersection(*levels.values()):
+                warnings.append(
+                    prefix
+                    + "No shared "
+                    + k
+                    + " across observed groups. Check confounding."
+                )
+    if len(projects) > 1 and all(
+        len({f[group] for f in subset}) < 2 for subset in projects.values()
     ):
-        warnings.append("Fewer than two explicit comparison levels.")
-    for k in (
-        "batch",
-        "project_accession",
-        "tissue",
-        "developmental_stage",
-        "scientific_name",
-        "library_strategy",
-        "library_layout",
-    ):
-        if k == group:
-            continue
-        levels = defaultdict(set)
-        for f in fields:
-            if f[group] and f[k]:
-                levels[f[group]].add(f[k])
-        if len(levels) > 1 and not set.intersection(*levels.values()):
-            warnings.append(
-                "No shared " + k + " across observed groups. Check confounding."
-            )
+        warnings.append("No within-study contrast. Check project confounding.")
     for k in ("batch", "raw_data_availability", "control_group", "project_accession"):
         if data["missing_or_ambiguous"][k]:
             warnings.append("Verify missing or ambiguous " + k + ".")
@@ -222,6 +306,9 @@ def assess(rows, group, terms):
 
 def sheet(rows):
     def safe(x):
+        if isinstance(x, str):
+            x = x.replace("\r\n", "\n").replace("\r", "\n")
+
         return (
             "'" + x if isinstance(x, str) and re.match(r"^[\s\ufeff]*[=+@-]", x) else x
         )
@@ -242,18 +329,14 @@ def manifest(rows):
     files = {}
     warnings = []
     for row in rows:
+        if "sample_row" in row or ("original" in row and "normalized" in row):
+            raise ValueError("Pass each ENA record's original object with fastq_ftp.")
         paths = str(row.get("fastq_ftp") or "").split(";")
         sizes = str(row.get("fastq_bytes") or "").split(";")
         hashes = str(row.get("fastq_md5") or "").split(";")
         for i, path in enumerate(paths):
             path = path.removeprefix("ftp://")
-            if (
-                not re.fullmatch(
-                    r"ftp\.sra\.ebi\.ac\.uk/vol1/fastq/[A-Za-z0-9_./-]+\.fastq\.gz",
-                    path,
-                )
-                or ".." in path
-            ):
+            if not valid_path(path):
                 warnings.append(
                     "Missing or unrecognized ENA FASTQ path. Inspect source."
                 )

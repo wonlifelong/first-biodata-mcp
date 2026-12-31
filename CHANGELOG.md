@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased audit fixes
+
+- Check source IDs and sample conflicts before grouping. Preserve units and flag incomplete pages.
+- Add per-study confounding checks, local input provenance, CLI warnings and stdio contract tests.
+
 ## 0.1.1 (unreleased)
 
 - Added direct BioProject and BioSample searches, a Chinese CLI, connection check and beginner guide.

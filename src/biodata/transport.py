@@ -16,6 +16,31 @@ next_start = {}
 client = httpx.Client(timeout=15, follow_redirects=False)
 
 
+def cacheable(url, body):
+    # Cache only recognized JSON structures. XML must pass identity checks on every retrieval.
+    if "/xml/" in url:
+        return False
+    try:
+        data = json.loads(body)
+    except (ValueError, UnicodeError):
+        return False
+    if isinstance(data, list):
+        return all(isinstance(row, dict) and row.get("run_accession") for row in data)
+    if not isinstance(data, dict) or data.get("error"):
+        return False
+    if "esearchresult" in data:
+        result = data["esearchresult"]
+        return (
+            isinstance(result, dict)
+            and "idlist" in result
+            and not result.get("errorlist")
+        )
+    result = data.get("result")
+    return isinstance(result, dict) and not any(
+        isinstance(v, dict) and "error" in v for v in result.values()
+    )
+
+
 def get(url, params, trace):
     ncbi = "ncbi.nlm.nih.gov" in url
     params = dict(params)
@@ -32,7 +57,7 @@ def get(url, params, trace):
                 "select t,data from metadata where k=? and t>?",
                 (key, time.time() - 3600),
             ).fetchone()
-            if row:
+            if row and cacheable(url, row[1]):
                 event.update(cached=True, retrieved=row[0])
                 return row[1]
     if ncbi:
@@ -58,7 +83,7 @@ def get(url, params, trace):
                                 "Metadata exceeds 4 MB. Reduce limit or narrow your query."
                             )
                     event["retrieved"] = time.time()
-                    if path:
+                    if path and cacheable(url, body):
                         with closing(sqlite3.connect(path)) as db, db:
                             db.execute(
                                 "insert or replace into metadata values(?,?,?)",
@@ -70,12 +95,17 @@ def get(url, params, trace):
                         f"HTTP {code}. Check public accession, query fields and credentials."
                     )
                 if header := response.headers.get("retry-after"):
-                    delay = max(
-                        delay,
-                        int(header)
-                        if header.isdigit()
-                        else parsedate_to_datetime(header).timestamp() - time.time(),
-                    )
+                    try:
+                        wait = (
+                            int(header)
+                            if header.isdigit()
+                            else parsedate_to_datetime(header).timestamp() - time.time()
+                        )
+                    except (TypeError, ValueError, OverflowError, OSError):
+                        raise ValueError(
+                            "Invalid retry interval. Retry later."
+                        ) from None
+                    delay = max(delay, wait)
                     if delay > 30:
                         raise ValueError(
                             f"Service busy. Retry after {int(delay) + 1} seconds."

@@ -4,7 +4,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-14766e?style=flat-square"></a>
   <a href="pyproject.toml"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/Python-3.11%2B-316b94?style=flat-square"></a>
-  <a href="tests/test_tools.py"><img alt="CI not configured" src="https://img.shields.io/badge/CI-not_configured-626d78?style=flat-square"></a>
+  <a href="https://github.com/wonlifelong/first-biodata-mcp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/wonlifelong/first-biodata-mcp/actions/workflows/ci.yml/badge.svg"></a>
   <a href="src/biodata/server.py"><img alt="MCP over stdio" src="https://img.shields.io/badge/MCP-stdio-315c63?style=flat-square"></a>
 </p>
 
@@ -121,7 +121,7 @@ uv run --locked python -c "import json,pathlib; from biodata.server import check
 
 - **字段证据** · 标准化字段分为直接报告 `reported`、规则推断 `inferred`、存在歧义 `ambiguous` 和缺失 `missing`。遇到冲突请回查原始属性。
 - **数据覆盖** · GEO 摘要可能缺少实验细节。请阅读论文方法，核实混样方式、处理分配和独立实验单位。跨研究合并前需要另行评估兼容性。
-- **软件验证** · [测试套件](tests/test_tools.py)覆盖 stdio 工具发现与调用等行为。六项联网检索测试需主动开启。目前未配置托管 CI。软件测试结果无法衡量研究筛选的准确率。
+- **软件验证** · [测试套件](tests/test_tools.py)覆盖 stdio 工具发现与调用等行为。六项联网检索测试和一项 stdio 联网集成测试需主动开启。[CI](.github/workflows/ci.yml) 在 Linux、Windows 和 macOS 上使用 Python 3.11 和 3.14 运行离线测试。软件测试结果无法衡量研究筛选的准确率。
 
 [科学局限](docs/limitations.md) · [测试说明](CONTRIBUTING.md)
 

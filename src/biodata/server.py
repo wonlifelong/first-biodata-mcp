@@ -1,5 +1,8 @@
+import hashlib
+import json
 import logging
 import sqlite3
+from importlib.metadata import version
 from typing import Annotated, Any, Literal
 from xml.etree.ElementTree import ParseError
 
@@ -7,7 +10,7 @@ from defusedxml.common import DefusedXmlException
 from mcp.server import MCPServer
 from pydantic import BaseModel, Field, StringConstraints
 
-from .adapters import adapters, lookup
+from .adapters import MAX_OFFSET, adapters, lookup, page
 from .science import analyze, assess, manifest, normalize, sheet
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -26,7 +29,7 @@ Query = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
 ]
 Limit = Annotated[int, Field(ge=1, le=25)]
-Offset = Annotated[int, Field(ge=0, le=975)]
+Offset = Annotated[int, Field(ge=0, le=MAX_OFFSET)]
 Group = Literal["treatment", "tissue", "developmental_stage", "control_group"]
 Rows = Annotated[
     list[Annotated[dict[str, Any], Field(min_length=1)]],
@@ -41,9 +44,23 @@ class Result(BaseModel):
     error: str | None = None
 
 
-def run(operation, local=False):
-    trace = [dict(source="caller public rows", rules="0.1.0")] if local else []
+def run(operation, rows=None, **parameters):
+    trace = []
     try:
+        if rows is not None:
+            payload = json.dumps(
+                rows, sort_keys=True, allow_nan=False, separators=(",", ":")
+            ).encode()
+            trace.append(
+                dict(
+                    source="caller public rows",
+                    version=version("first-biodata-mcp"),
+                    rules="audit-1",
+                    row_count=len(rows),
+                    rows_sha256=hashlib.sha256(payload).hexdigest(),
+                    parameters=parameters,
+                )
+            )
         return Result(ok=True, data=operation(trace), provenance=trace)
     except (
         KeyError,
@@ -65,9 +82,14 @@ def run(operation, local=False):
 
 def details(acc, start, n, trace):
     db, q = lookup(acc)
-    return dict(
-        database=db, query_accession=acc, **adapters[db].search(q, start, n, trace)
-    )
+    data = adapters[db].search(q, start, n, trace)
+    key = {"geo": "accession", "pubmed": "uid"}.get(db, q.split("=")[0])
+    for row in data["records"]:
+        if row.get(key) != acc:
+            raise ValueError(
+                "Source returned a different or missing identifier. Search the database and inspect links manually."
+            )
+    return dict(database=db, query_accession=acc, **data)
 
 
 @server.tool()
@@ -129,10 +151,14 @@ def fetch_sample_metadata(
                 dict(r, sample_accession=r.get("accession"), geo_series=accession)
                 for r in samples[offset : offset + limit]
             ]
-            data.update(
-                total=len(samples),
-                next_offset=offset + limit if len(samples) > offset + limit else None,
-            )
+            original = data["records"][0]["original"]
+            total = max(len(samples), int(original.get("n_samples") or 0))
+            data.update(page(rows, offset, limit, len(samples)))
+            if total > len(samples):
+                warnings.append(
+                    "GEO summary omits samples. Check the source before assessing groups."
+                )
+                data.update(total=total, truncated=True)
         elif enrich:
             attrs = {}
             for row in rows:
@@ -146,6 +172,10 @@ def fetch_sample_metadata(
                         )
                         attrs[acc] = {}
                 row["attributes"] = attrs.get(acc, {})
+        if data.get("truncated"):
+            warnings.append(
+                "Incomplete results. Narrow the query or inspect the source."
+            )
         data.update(records=[normalize(r) for r in rows], warnings=warnings)
         return data
 
@@ -155,7 +185,7 @@ def fetch_sample_metadata(
 @server.tool()
 def summarize_experimental_groups(rows: Rows, group_by: Group = "treatment") -> Result:
     """Group original public rows by explicit label within project. Inspect excluded rows and evidence."""
-    return run(lambda _: analyze(rows, group_by), True)
+    return run(lambda _: analyze(rows, group_by), rows, group_by=group_by)
 
 
 @server.tool()
@@ -178,7 +208,7 @@ def check_replicate_metadata(rows: Rows, group_by: Group = "treatment") -> Resul
         ]
         return result
 
-    return run(audit, True)
+    return run(audit, rows, group_by=group_by)
 
 
 @server.tool()
@@ -188,7 +218,12 @@ def assess_dataset_suitability(
     group_by: Group = "treatment",
 ) -> Result:
     """Review completeness, literal term matches, comparison levels, replication, access and confounding without scoring."""
-    return run(lambda _: assess(rows, group_by, research_terms), True)
+    return run(
+        lambda _: assess(rows, group_by, research_terms),
+        rows,
+        group_by=group_by,
+        research_terms=research_terms,
+    )
 
 
 @server.tool()
@@ -209,13 +244,23 @@ def find_related_publications(
 @server.tool()
 def export_sample_sheet(rows: Rows) -> Result:
     """Return CSV text with normalized columns and evidence status. Preserve original records separately."""
-    return run(lambda _: dict(csv=sheet(rows), row_count=len(rows)), True)
+
+    def export(_):
+        audit = analyze(rows, "treatment")
+        return dict(
+            csv=sheet(rows),
+            row_count=len(rows),
+            warnings=audit["warnings"],
+            excluded_from_treatment_groups=audit["excluded_rows"],
+        )
+
+    return run(export, rows, group_by="treatment")
 
 
 @server.tool()
 def generate_download_manifest(rows: Rows) -> Result:
     """Inventory ENA fastq_ftp, fastq_bytes and fastq_md5 lists. Never download files."""
-    return run(lambda _: manifest(rows), True)
+    return run(lambda _: manifest(rows), rows)
 
 
 def main():

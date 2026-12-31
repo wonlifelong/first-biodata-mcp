@@ -4,7 +4,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-14766e?style=flat-square"></a>
   <a href="pyproject.toml"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/Python-3.11%2B-316b94?style=flat-square"></a>
-  <a href="tests/test_tools.py"><img alt="CI not configured" src="https://img.shields.io/badge/CI-not_configured-626d78?style=flat-square"></a>
+  <a href="https://github.com/wonlifelong/first-biodata-mcp/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/wonlifelong/first-biodata-mcp/actions/workflows/ci.yml/badge.svg"></a>
   <a href="src/biodata/server.py"><img alt="MCP over stdio" src="https://img.shields.io/badge/MCP-stdio-315c63?style=flat-square"></a>
 </p>
 
@@ -121,7 +121,7 @@ The water group has one reported biological label. The empty cold array means th
 
 - **Evidence** · Each normalized field is marked `reported`, `inferred`, `ambiguous` or `missing`. Check source attributes when labels conflict.
 - **Coverage** · GEO summaries can omit experimental details. Confirm pooling, treatment allocation and independent units in the paper. Review compatibility before combining studies.
-- **Testing** · The [test suite](tests/test_tools.py) checks software behavior, including stdio discovery and invocation. Six live search checks and a live stdio integration test are opt-in. Hosted CI is unconfigured. These checks provide no accuracy estimate for study selection.
+- **Testing** · The [test suite](tests/test_tools.py) checks software behavior, including stdio discovery and invocation. Six live search checks and a live stdio integration test are opt-in. [CI](.github/workflows/ci.yml) runs offline tests on Linux, Windows and macOS with Python 3.11 and 3.14. These checks provide no accuracy estimate for study selection.
 
 [Scientific limitations](docs/limitations.md) · [Testing instructions](CONTRIBUTING.md)
 

@@ -1,0 +1,25 @@
+[
+  {
+    "sample_accession": "DEMO-A",
+    "run_accession": "DEMO-1",
+    "scientific_name": "Quercus example",
+    "tissue": "seed",
+    "treatment": "water",
+    "biological_replicate": "1",
+    "batch": "A"
+  },
+  {
+    "sample_accession": "DEMO-A",
+    "run_accession": "DEMO-2",
+    "treatment": "water",
+    "technical_replicate": "2",
+    "biological_replicate": "1",
+    "batch": "A"
+  },
+  {
+    "sample_accession": "DEMO-B",
+    "treatment": "cold",
+    "batch": "B",
+    "technical_replicate": "1"
+  }
+]

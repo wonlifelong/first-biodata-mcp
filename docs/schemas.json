@@ -1,0 +1,667 @@
+[
+  {
+    "name": "search_datasets",
+    "description": "Search public Entrez metadata or ENA read_run expressions. For BioSample pass sample_row to analysis tools. Follow next_offset.",
+    "inputSchema": {
+      "properties": {
+        "database": {
+          "enum": [
+            "geo",
+            "sra",
+            "ena",
+            "pubmed",
+            "bioproject",
+            "biosample"
+          ],
+          "type": "string"
+        },
+        "query": {
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 975,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "limit": {
+          "default": 10,
+          "maximum": 25,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "database",
+        "query"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "provenance": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "provenance"
+      ],
+      "title": "Result",
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_dataset_details",
+    "description": "Retrieve GEO summaries, numeric PMID summaries or ENA run records by public accession.",
+    "inputSchema": {
+      "properties": {
+        "accession": {
+          "maxLength": 32,
+          "pattern": "^(?:G(?:SE|SM|DS|PL)\\d+|[SED]R[RXSP]\\d+|PRJ[END][A-Z]\\d+|SAM[NED][A-Z]*\\d+|[1-9]\\d*)$",
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 975,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "limit": {
+          "default": 10,
+          "maximum": 25,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "accession"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "provenance": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "provenance"
+      ],
+      "title": "Result",
+      "type": "object"
+    }
+  },
+  {
+    "name": "resolve_accessions",
+    "description": "Resolve unique identifiers to candidate records. Follow truncated results with get_dataset_details.",
+    "inputSchema": {
+      "properties": {
+        "accessions": {
+          "items": {
+            "maxLength": 32,
+            "pattern": "^(?:G(?:SE|SM|DS|PL)\\d+|[SED]R[RXSP]\\d+|PRJ[END][A-Z]\\d+|SAM[NED][A-Z]*\\d+|[1-9]\\d*)$",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "accessions"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "provenance": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "provenance"
+      ],
+      "title": "Result",
+      "type": "object"
+    }
+  },
+  {
+    "name": "fetch_sample_metadata",
+    "description": "Fetch GEO sample references or ENA run rows and optional XML sample attributes. Returns original, normalized and evidence.",
+    "inputSchema": {
+      "properties": {
+        "accession": {
+          "maxLength": 32,
+          "pattern": "^(?:G(?:SE|SM|DS|PL)\\d+|[SED]R[RXSP]\\d+|PRJ[END][A-Z]\\d+|SAM[NED][A-Z]*\\d+|[1-9]\\d*)$",
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 975,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "limit": {
+          "default": 5,
+          "maximum": 25,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "enrich": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "accession"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "provenance": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "provenance"
+      ],
+      "title": "Result",
+      "type": "object"
+    }
+  },
+  {
+    "name": "summarize_experimental_groups",
+    "description": "Group original public rows by explicit label within project. Inspect excluded rows and evidence.",
+    "inputSchema": {
+      "properties": {
+        "rows": {
+          "items": {
+            "additionalProperties": true,
+            "minProperties": 1,
+            "type": "object"
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array"
+        },
+        "group_by": {
+          "default": "treatment",
+          "enum": [
+            "treatment",
+            "tissue",
+            "developmental_stage",
+            "control_group"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "rows"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "provenance": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "provenance"
+      ],
+      "title": "Result",
+      "type": "object"
+    }
+  },
+  {
+    "name": "check_replicate_metadata",
+    "description": "Audit repeated runs, technical labels and conflicting biological labels. Independence requires manual review.",
+    "inputSchema": {
+      "properties": {
+        "rows": {
+          "items": {
+            "additionalProperties": true,
+            "minProperties": 1,
+            "type": "object"
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array"
+        },
+        "group_by": {
+          "default": "treatment",
+          "enum": [
+            "treatment",
+            "tissue",
+            "developmental_stage",
+            "control_group"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "rows"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "provenance": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "provenance"
+      ],
+      "title": "Result",
+      "type": "object"
+    }
+  },
+  {
+    "name": "assess_dataset_suitability",
+    "description": "Review completeness, literal term matches, comparison levels, replication, access and confounding without scoring.",
+    "inputSchema": {
+      "properties": {
+        "rows": {
+          "items": {
+            "additionalProperties": true,
+            "minProperties": 1,
+            "type": "object"
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array"
+        },
+        "research_terms": {
+          "items": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "type": "array"
+        },
+        "group_by": {
+          "default": "treatment",
+          "enum": [
+            "treatment",
+            "tissue",
+            "developmental_stage",
+            "control_group"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "rows",
+        "research_terms"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "provenance": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "provenance"
+      ],
+      "title": "Result",
+      "type": "object"
+    }
+  },
+  {
+    "name": "find_related_publications",
+    "description": "Search PubMed for accession mentions or exact PMID. Candidate links require confirmation.",
+    "inputSchema": {
+      "properties": {
+        "accession": {
+          "maxLength": 32,
+          "pattern": "^(?:G(?:SE|SM|DS|PL)\\d+|[SED]R[RXSP]\\d+|PRJ[END][A-Z]\\d+|SAM[NED][A-Z]*\\d+|[1-9]\\d*)$",
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 975,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "limit": {
+          "default": 10,
+          "maximum": 25,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "accession"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "provenance": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "provenance"
+      ],
+      "title": "Result",
+      "type": "object"
+    }
+  },
+  {
+    "name": "export_sample_sheet",
+    "description": "Return CSV text with normalized columns and evidence status. Preserve original records separately.",
+    "inputSchema": {
+      "properties": {
+        "rows": {
+          "items": {
+            "additionalProperties": true,
+            "minProperties": 1,
+            "type": "object"
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "rows"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "provenance": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "provenance"
+      ],
+      "title": "Result",
+      "type": "object"
+    }
+  },
+  {
+    "name": "generate_download_manifest",
+    "description": "Inventory ENA fastq_ftp, fastq_bytes and fastq_md5 lists. Never download files.",
+    "inputSchema": {
+      "properties": {
+        "rows": {
+          "items": {
+            "additionalProperties": true,
+            "minProperties": 1,
+            "type": "object"
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "rows"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "provenance": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "ok",
+        "data",
+        "provenance"
+      ],
+      "title": "Result",
+      "type": "object"
+    }
+  }
+]

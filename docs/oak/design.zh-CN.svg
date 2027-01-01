@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 340" role="img" aria-labelledby="title"><title id="title">栓皮栎 RNA-seq · 样本采集时间分布</title>
+<rect width="920" height="340" rx="14" fill="#f6f9f8"/>
+<g font-family="Arial, Microsoft YaHei, PingFang SC, sans-serif" fill="#163637">
+<text x="26" y="36" font-size="21" font-weight="700" fill="#163637" text-anchor="start">栓皮栎  /  RNA-seq</text>
+<text x="894" y="35" font-size="16" font-weight="600" fill="#466565" text-anchor="end">PRJNA690098</text>
+<rect x="244" y="54" width="317" height="36" rx="6" fill="#006b60"/>
+<text x="402" y="78" font-size="18" font-weight="600" fill="#ffffff" text-anchor="middle">2018 年 2 月</text>
+<text x="323" y="115" font-size="16" font-weight="500" fill="#335554" text-anchor="middle">根尖</text>
+<text x="481" y="115" font-size="16" font-weight="500" fill="#335554" text-anchor="middle">近根颈根段</text>
+<rect x="577" y="54" width="317" height="36" rx="6" fill="#994514"/>
+<text x="735" y="78" font-size="18" font-weight="600" fill="#ffffff" text-anchor="middle">2019 年 2 月</text>
+<text x="656" y="115" font-size="16" font-weight="500" fill="#335554" text-anchor="middle">根尖</text>
+<text x="814" y="115" font-size="16" font-weight="500" fill="#335554" text-anchor="middle">近根颈根段</text>
+<text x="26" y="115" font-size="16" font-weight="600" fill="#335554" text-anchor="start">处理</text>
+<path d="M26 126H894" stroke="#ccdcda"/>
+<text x="26" y="153" font-size="18" font-weight="600" fill="#163637" text-anchor="start">对照</text>
+<text x="285" y="153" font-size="18" font-weight="600" fill="#006b60" text-anchor="middle">3</text>
+<circle cx="315" cy="147" r="7.5" fill="#006b60"><title>SAMN17234781</title></circle>
+<circle cx="337" cy="147" r="7.5" fill="#006b60"><title>SAMN17234780</title></circle>
+<circle cx="359" cy="147" r="7.5" fill="#006b60"><title>SAMN17234779</title></circle>
+<text x="443" y="153" font-size="18" font-weight="600" fill="#006b60" text-anchor="middle">3</text>
+<circle cx="473" cy="147" r="7.5" fill="#006b60"><title>SAMN17234768</title></circle>
+<circle cx="495" cy="147" r="7.5" fill="#006b60"><title>SAMN17234767</title></circle>
+<circle cx="517" cy="147" r="7.5" fill="#006b60"><title>SAMN17234766</title></circle>
+<text x="618" y="153" font-size="18" font-weight="600" fill="#994514" text-anchor="middle">1</text>
+<circle cx="648" cy="147" r="7.5" fill="#994514"><title>SAMN17234782</title></circle>
+<text x="776" y="153" font-size="18" font-weight="600" fill="#994514" text-anchor="middle">1</text>
+<circle cx="806" cy="147" r="7.5" fill="#994514"><title>SAMN17234769</title></circle>
+<path d="M26 168H894" stroke="#ccdcda"/>
+<text x="26" y="195" font-size="18" font-weight="600" fill="#163637" text-anchor="start">高温</text>
+<text x="285" y="195" font-size="18" font-weight="600" fill="#728886" text-anchor="middle">0</text>
+<text x="443" y="195" font-size="18" font-weight="600" fill="#728886" text-anchor="middle">0</text>
+<text x="618" y="195" font-size="18" font-weight="600" fill="#994514" text-anchor="middle">3</text>
+<circle cx="648" cy="189" r="7.5" fill="#994514"><title>SAMN17234788</title></circle>
+<circle cx="670" cy="189" r="7.5" fill="#994514"><title>SAMN17234787</title></circle>
+<circle cx="692" cy="189" r="7.5" fill="#994514"><title>SAMN17234786</title></circle>
+<text x="776" y="195" font-size="18" font-weight="600" fill="#994514" text-anchor="middle">3</text>
+<circle cx="806" cy="189" r="7.5" fill="#994514"><title>SAMN17234775</title></circle>
+<circle cx="828" cy="189" r="7.5" fill="#994514"><title>SAMN17234774</title></circle>
+<circle cx="850" cy="189" r="7.5" fill="#994514"><title>SAMN17234773</title></circle>
+<path d="M26 210H894" stroke="#ccdcda"/>
+<text x="26" y="237" font-size="18" font-weight="600" fill="#163637" text-anchor="start">渗透胁迫</text>
+<text x="285" y="237" font-size="18" font-weight="600" fill="#006b60" text-anchor="middle">3</text>
+<circle cx="315" cy="231" r="7.5" fill="#006b60"><title>SAMN17234785</title></circle>
+<circle cx="337" cy="231" r="7.5" fill="#006b60"><title>SAMN17234784</title></circle>
+<circle cx="359" cy="231" r="7.5" fill="#006b60"><title>SAMN17234783</title></circle>
+<text x="443" y="237" font-size="18" font-weight="600" fill="#006b60" text-anchor="middle">3</text>
+<circle cx="473" cy="231" r="7.5" fill="#006b60"><title>SAMN17234772</title></circle>
+<circle cx="495" cy="231" r="7.5" fill="#006b60"><title>SAMN17234771</title></circle>
+<circle cx="517" cy="231" r="7.5" fill="#006b60"><title>SAMN17234770</title></circle>
+<text x="618" y="237" font-size="18" font-weight="600" fill="#728886" text-anchor="middle">0</text>
+<text x="776" y="237" font-size="18" font-weight="600" fill="#728886" text-anchor="middle">0</text>
+<path d="M26 252H894" stroke="#ccdcda"/>
+<text x="26" y="279" font-size="18" font-weight="600" fill="#163637" text-anchor="start">高温 + 渗透胁迫</text>
+<text x="285" y="279" font-size="18" font-weight="600" fill="#006b60" text-anchor="middle">3</text>
+<circle cx="315" cy="273" r="7.5" fill="#006b60"><title>SAMN17234791</title></circle>
+<circle cx="337" cy="273" r="7.5" fill="#006b60"><title>SAMN17234790</title></circle>
+<circle cx="359" cy="273" r="7.5" fill="#006b60"><title>SAMN17234789</title></circle>
+<text x="443" y="279" font-size="18" font-weight="600" fill="#006b60" text-anchor="middle">3</text>
+<circle cx="473" cy="273" r="7.5" fill="#006b60"><title>SAMN17234778</title></circle>
+<circle cx="495" cy="273" r="7.5" fill="#006b60"><title>SAMN17234777</title></circle>
+<circle cx="517" cy="273" r="7.5" fill="#006b60"><title>SAMN17234776</title></circle>
+<text x="618" y="279" font-size="18" font-weight="600" fill="#728886" text-anchor="middle">0</text>
+<text x="776" y="279" font-size="18" font-weight="600" fill="#728886" text-anchor="middle">0</text>
+<path d="M26 295H894" stroke="#ccdcda"/>
+<text x="26" y="322" font-size="16" font-weight="400" fill="#335554" text-anchor="start">每个圆点代表一个 BioSample，每份样本混合了 4–5 颗橡子的材料。</text>
+<text x="894" y="322" font-size="16" font-weight="600" fill="#335554" text-anchor="end">共 26 份样本</text>
+</g></svg>

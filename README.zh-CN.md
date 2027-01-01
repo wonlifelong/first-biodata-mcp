@@ -1,5 +1,5 @@
 <h1 align="center">first-biodata-mcp</h1>
-<p align="center">检索公开研究，核对样本信息，判断实验分组和重复是否有据可查。</p>
+<p align="center">先看哪些样本能比较，再决定要不要下载测序数据。</p>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-14766e?style=flat-square"></a>
@@ -18,11 +18,19 @@
   <a href="docs/limitations.md">科学局限</a>
 </p>
 
----
+**first-biodata-mcp** 让你的 MCP 客户端连接 GEO、SRA、ENA、BioProject、BioSample 和 PubMed。从一个研究问题出发，沿着项目编号查到每一份样本。
 
-> 帮我找栎属（*Quercus*）种子萌发的公开 RNA-seq 研究。哪些处理有对照，且每组有至少三个明确记录的生物学重复？列出样本编号，并标出下载前还要核实的信息。
+## 为了这次比较，值得下载 29.45 GB 吗？
 
-检索命中的物种可能正确，取样组织却不符合要求。同一样本也可能产生三条测序运行记录。**first-biodata-mcp** 通过模型上下文协议（MCP）连接六个公开数据库，帮助你从项目标题查到具体样本，再决定哪些组可以比较。
+> 我想比较栓皮栎根系对高温和渗透胁迫的响应。请查一下 PRJNA690098 的采样时间、根区和对照组，列出样本编号，先不要下载测序文件。
+
+[这个公开项目](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA690098)的三个胁迫组**每组都有 6 份样本**。看起来很均衡，按采样时间拆开，问题就出现了。
+
+[![栓皮栎样本分布。高温组 6 份样本均采于 2019 年 2 月，渗透胁迫组和联合胁迫组各 6 份均采于 2018 年 2 月。](docs/oak/design.zh-CN.svg)](docs/oak/samples.csv)
+
+**直接比较高温组与渗透胁迫组，会把处理差异和年份差异混在一起。** 单看 2019 年，每个根区有 3 份高温样本，却只有 1 份同期对照。确定比较方案前，还要核对实验设计和混样方式。采样年月本身无法说明测序批次。
+
+[逐条核对 26 份样本](docs/oak/samples.csv) · [查看 FASTQ 文件清单](docs/oak/manifest.csv) · [查看数据来源与核查方法](docs/oak/README.md)
 
 ## 快速开始
 
@@ -44,7 +52,22 @@ bioproject 返回记录数 1
    PRJNA690098    Transcriptomic analysis of cork oak tap roots in response to osmotic, heat and combined (heat and osmotic) stress
 ```
 
-**筛选结论** · [PRJNA690098](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA690098) 研究的是栓皮栎主根对渗透和高温胁迫的响应。若研究问题限定为种子萌发，应排除该项目，并在筛选记录中保留编号和原因。
+**再查一份样本。** 运行下面的命令读取 ENA 记录。以下摘录保留了命令行的实际输出。
+
+```sh
+uv run --locked python -m biodata sample SRR13518922
+```
+
+```text
+scientific_name Quercus suber reported
+tissue Root reported
+developmental_stage Secondary development reported
+biological_replicate 待核实 missing
+sample_accession SAMN17234775 reported
+run_accession SRR13518922 reported
+```
+
+**为什么生物学重复显示“待核实”？** 打开 [ENA 样本 SAMN17234775](https://www.ebi.ac.uk/ena/browser/api/xml/SAMN17234775)，会看到作者在通用字段 `replicate` 下写了 `biological replicate 3`，[SRA 实验标题](https://www.ncbi.nlm.nih.gov/sra/SRX9929995)也有相同记录。仅凭字段名无法区分生物学重复和技术重复，因此程序将标准化字段留空。上面的样本表同时保留了作者原文和程序判定。
 
 ## 连接 MCP 客户端
 
@@ -92,32 +115,9 @@ flowchart TB
 
 ## 科学验证与局限
 
-**两条测序运行记录能算两个生物学重复吗？** 在[模拟样本表](tests/synthetic.json)中，水处理组的两条记录来自同一样本，低温组只记录了技术重复。下面的命令可以离线复现检查结果。
+上面的案例来自公开数据库快照。26 个 SRA 运行编号均与 ENA 记录匹配。清单中 26 个压缩 FASTQ 文件合计 29,454,041,168 字节。核查过程中没有下载测序文件。
 
-```sh
-uv run --locked python -c "import json,pathlib; from biodata.server import check_replicate_metadata; print(json.dumps(check_replicate_metadata(json.loads(pathlib.Path('tests/synthetic.json').read_text())).data['groups'],ensure_ascii=False))"
-```
-
-实际返回的 `groups` 数组如下，仅调整了排版。
-
-```json
-[
-  {
-    "project": null,
-    "label": "water",
-    "samples": ["DEMO-A"],
-    "reported_biological_labels": ["1"]
-  },
-  {
-    "project": null,
-    "label": "cold",
-    "samples": ["DEMO-B"],
-    "reported_biological_labels": []
-  }
-]
-```
-
-水处理组只有一个明确报告的生物学重复标签。低温组的空数组表示缺少证据。两组都无法据此确认有独立的生物学重复。此外，水处理和低温处理分别来自不同批次，无法区分批次效应和处理效应。
+**哪些环节需要额外核查？** 服务负责读取样本记录、生成文件清单。我们另行对照 SRA 实验标题整理处理名称，按采样年月和根区汇总绘图。每份样本混合了 4–5 颗橡子的材料，仅凭 26 个样本编号无法确定独立实验单位的数量。
 
 - **字段证据** · 标准化字段分为直接报告 `reported`、规则推断 `inferred`、存在歧义 `ambiguous` 和缺失 `missing`。遇到冲突请回查原始属性。
 - **数据覆盖** · GEO 摘要可能缺少实验细节。请阅读论文方法，核实混样方式、处理分配和独立实验单位。跨研究合并前需要另行评估兼容性。

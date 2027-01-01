@@ -1,5 +1,5 @@
 <h1 align="center">first-biodata-mcp</h1>
-<p align="center">Find public studies, inspect sample metadata, and check the evidence for a comparison.</p>
+<p align="center">Ask which samples you can compare before downloading the reads.</p>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-14766e?style=flat-square"></a>
@@ -18,11 +18,19 @@
   <a href="docs/limitations.md">Scientific limits</a>
 </p>
 
----
+**first-biodata-mcp** connects your MCP client to GEO, SRA, ENA, BioProject, BioSample and PubMed. Start with a question and follow the evidence down to individual samples.
 
-> Find public RNA-seq studies of seed germination in *Quercus*. Which treatments have a control and at least three documented biological replicates? Show the sample IDs and flag anything I need to verify before downloading.
+## Would you download 29.45 GB for this comparison?
 
-A search hit can describe the right species and the wrong tissue. Three sequencing runs can come from one sample. **first-biodata-mcp** connects a Model Context Protocol (MCP) client to six public databases so you can trace a study from its title to individual samples before choosing a comparison.
+> Can I compare heat and osmotic stress in cork oak roots? Check the collection dates, root regions and controls in PRJNA690098. Show me the sample IDs before downloading anything.
+
+The [public study](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA690098) looks balanced at first glance. There are **six samples per stress treatment**. Split them by collection date and a problem appears.
+
+[![Cork oak samples by root region. All six heat samples were collected in February 2019. All six osmotic and six combined-stress samples were collected in February 2018.](docs/oak/design.svg)](docs/oak/samples.csv)
+
+**The direct comparison mixes treatment and year.** In 2019, each root region has three heat samples and just one control. Check the experimental design and pooling before choosing a contrast. Collection date alone cannot identify a sequencing batch.
+
+[Inspect all 26 samples](docs/oak/samples.csv) · [View the FASTQ manifest](docs/oak/manifest.csv) · [How we checked the records](docs/oak/README.md)
 
 ## Quick start
 
@@ -44,7 +52,22 @@ bioproject 返回记录数 1
    PRJNA690098    Transcriptomic analysis of cork oak tap roots in response to osmotic, heat and combined (heat and osmotic) stress
 ```
 
-**Screening decision** · The query returned one record. [PRJNA690098](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA690098) studies stress in cork oak tap roots. Exclude it from a seed germination comparison. Keep the accession and reason in your screening log.
+**Inspect one sample.** Run the command below to retrieve the public ENA record. Selected lines from the actual output follow. The CLI uses 待核实 for fields that need review.
+
+```sh
+uv run --locked python -m biodata sample SRR13518922
+```
+
+```text
+scientific_name Quercus suber reported
+tissue Root reported
+developmental_stage Secondary development reported
+biological_replicate 待核实 missing
+sample_accession SAMN17234775 reported
+run_accession SRR13518922 reported
+```
+
+**Why does the replicate look missing?** [ENA sample SAMN17234775](https://www.ebi.ac.uk/ena/browser/api/xml/SAMN17234775) says `biological replicate 3` under the generic key `replicate`. The [SRA title](https://www.ncbi.nlm.nih.gov/sra/SRX9929995) agrees. The server leaves the normalized field empty because the key alone does not specify the replicate type. The linked table keeps both values.
 
 ## Connect an MCP client
 
@@ -92,32 +115,9 @@ Pass each fetched record’s `original` object into the local tools as an elemen
 
 ## Scientific validation and limits
 
-**Can two runs count as two biological replicates?** In the [synthetic fixture](tests/synthetic.json), both water runs share the same sample. The cold sample has only a technical replicate label. This example runs locally with no database calls.
+The case above uses a snapshot of public metadata. We matched 26 SRA runs to 26 ENA records by accession. The manifest lists 26 compressed FASTQ files totaling 29,454,041,168 bytes. We did not download the reads.
 
-```sh
-uv run --locked python -c "import json,pathlib; from biodata.server import check_replicate_metadata; print(json.dumps(check_replicate_metadata(json.loads(pathlib.Path('tests/synthetic.json').read_text())).data['groups'],ensure_ascii=False))"
-```
-
-The check returned this `groups` array. Only the formatting has changed.
-
-```json
-[
-  {
-    "project": null,
-    "label": "water",
-    "samples": ["DEMO-A"],
-    "reported_biological_labels": ["1"]
-  },
-  {
-    "project": null,
-    "label": "cold",
-    "samples": ["DEMO-B"],
-    "reported_biological_labels": []
-  }
-]
-```
-
-The water group has one reported biological label. The empty cold array means the evidence is missing. Neither group establishes independent replication. Water and cold also occur in different batches, so treatment and batch effects cannot be separated in this example.
+**What required review?** The server retrieved the records and generated the manifest. We checked the treatment labels against SRA titles and grouped samples by collection month and root region for the figure. Each sample pools material from 4–5 acorns. The 26 records alone cannot establish how many independent experimental units were used.
 
 - **Evidence** · Each normalized field is marked `reported`, `inferred`, `ambiguous` or `missing`. Check source attributes when labels conflict.
 - **Coverage** · GEO summaries can omit experimental details. Confirm pooling, treatment allocation and independent units in the paper. Review compatibility before combining studies.
